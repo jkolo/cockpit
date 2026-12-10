@@ -94,11 +94,24 @@ const MONO_LOGOS = new Set(["claude", "codex", "amp", "antigravity", "kimi", "ki
 const iconName = (name) => typeof name === "string" && /^[a-z0-9][a-z0-9-]*$/.test(name) ? name : null;
 const programIcon = (program) => typeof program?.icon === "string" ? iconName(program.icon.replace(/^.*\//, "").replace(/\.svg$/, "")) : null;
 
-/** The hub's useful icon, else Herdr's program icon, else its neutral agent mark. */
+/** A session agent-resume put to sleep: its program is `<agent>-parked` (claude-code-parked). */
+export function isParked(x) {
+  const name = typeof x === "string" ? x : x?.agent_name || x?.program?.name || x?.program?.key || x?.program;
+  return typeof name === "string" && /-parked$/.test(name);
+}
+
+/** The icon of the agent a parked session belongs to (claude-code-parked → claude), else none. */
+function parkedIcon(x) {
+  if (!isParked(x)) return null;
+  const name = String(typeof x === "string" ? x : x?.agent_name || x?.program?.name || x?.program?.key || x?.program).replace(/-parked$/, "");
+  return name.startsWith("claude") ? "claude" : iconName(name.replace(/-code$/, ""));
+}
+
+/** The hub's useful icon, else Herdr's program icon, else a parked session's own agent, else the neutral agent mark. */
 export function iconOf(x) {
   if (typeof x === "string") return iconName(x) ?? "agent";
   const own = iconName(x?.icon);
-  return own && own !== "agent" ? own : programIcon(x?.program) ?? "agent";
+  return own && own !== "agent" ? own : programIcon(x?.program) ?? parkedIcon(x) ?? "agent";
 }
 
 /** Loads Herdr's program metadata once per window, retrying a failed read after a minute. */
@@ -133,6 +146,14 @@ export function providersOf(rows) {
 /** Herdr's agent logo in brand colours in Cockpit, tinted in Cockpit Chat. */
 export function AgentLogo(x, { size = 14, color, tooltip, id } = {}) {
   loadPrograms();
+  // A parked session shows its agent's logo in grey: asleep, not gone.
+  if (isParked(x)) {
+    const name = iconOf(x);
+    // Herdr's brand logos carry their own fill; the mod's mono ones take currentColor, so only those turn grey.
+    const path = MONO_LOGOS.has(name) ? `mods/${MOD}/icons/agents/${name}.svg` : `icons/${name}.svg`;
+    const el = svg(path).size(size).flex_none().text_color(color ?? tokens().dim);
+    return tooltip ? div().id(id ?? `logo-${name}-${tooltip}`).flex_none().flex().items_center().tooltip(tooltip).child(el) : el;
+  }
   const { name, path, picture } = agentLogoSpec(x);
   const el = picture ? image(path).w(size).h(size).flex_none() : svg(path).size(size).flex_none();
   const drawn = color && !picture ? el.text_color(color) : el;

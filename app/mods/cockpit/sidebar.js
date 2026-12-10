@@ -16,7 +16,7 @@ import { inFront, windowHidden } from "./front.js";
 import { UpdateTag, pending as pendingUpdate } from "./update.js";
 import { SettingsLink } from "./doctor.js";
 import { openUsage, forAccount, rowInFront } from "./usage.js";
-import { tokens, alpha, TEXT, RADIUS, Icon, Kbd, Button, SectionHeader, StageHeading, HoverCard, Hover, Flashes, CornerCount, HubDown, dur, AgentLogo, providersOf } from "./ui.js";
+import { tokens, alpha, TEXT, RADIUS, Icon, Kbd, Button, SectionHeader, StageHeading, HoverCard, Hover, Flashes, CornerCount, HubDown, dur, AgentLogo, providersOf, isParked } from "./ui.js";
 import { AgentsModel, QuestionCard, QuotaBars, StageMark, Chips, STAGES, stageColor, stageAge, hours, statusColor, UndoRow } from "./agentsui.js";
 
 /** The config's pinned spaces that are apps here, by their space name; their key comes from the shown layout's keys. */
@@ -88,7 +88,7 @@ export default class Sidebar {
     this.width = 268;
     this.hover = new Hover();
     this.flashes = new Flashes();
-    this.folded = new Set();
+    this.folded = new Set(["asleep"]);
     this.repos = new Map();
     this.machineList = [];
     this.refreshMachines(cx);
@@ -572,7 +572,10 @@ export default class Sidebar {
       return [head, div().px(8).pb(8).text_size(TEXT.xs).text_color(k.dim).child(hint)];
     }
     const pinned = rest.filter((r) => this.agents.pins.includes(r.terminal));
-    const others = rest.filter((r) => !this.agents.pins.includes(r.terminal));
+    // Sleeping sessions (agent-resume parks idle conversations as `<agent>-parked`) get a group of their own, last and
+    // folded by default, rather than mixing with the agents at work.
+    const sleeping = rest.filter((r) => !this.agents.pins.includes(r.terminal) && isParked(r));
+    const others = rest.filter((r) => !this.agents.pins.includes(r.terminal) && !isParked(r));
     const groups = [];
     if (pinned.length) groups.push({ id: "pinned", label: "Pinned", members: pinned });
     const keyOf = (r) => (mode === "ticket" ? r.ticket?.key ?? `space:${r.space?.id}` : mode === "space" ? `space:${r.space?.id}` : r.stage);
@@ -589,6 +592,7 @@ export default class Sidebar {
     }
     const tickets = new Map((this.agents.value?.tickets ?? []).map((t) => [t.key, t]));
     if (mode === "stage") groups.sort((a, b) => Object.keys(STAGES).indexOf(a.id) - Object.keys(STAGES).indexOf(b.id));
+    if (sleeping.length) groups.push({ id: "asleep", label: "Asleep", title: "Parked sessions", members: sleeping });
     const out = [head];
     for (const g of groups) {
       const folded = this.folded.has(g.id);

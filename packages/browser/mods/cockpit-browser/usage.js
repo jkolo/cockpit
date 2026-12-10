@@ -10,7 +10,7 @@ import { h_flex, v_flex } from "gpui-base";
 import { props, openOverlay, closeOverlay, settings } from "herdr";
 import * as hub from "./hub.js";
 import { ago } from "./fresh.js";
-import { tokens, alpha, TEXT, RADIUS, Icon, Button, Badge, Spinner, KeyHints, PageHeader, Toaster, HubDown, sourceKey, runSource, AgentLogo, iconOf, Sparkline, Tabs } from "./ui.js";
+import { tokens, alpha, TEXT, RADIUS, Icon, Button, Badge, Spinner, KeyHints, PageHeader, Toaster, HubDown, sourceKey, runSource, AgentLogo, iconOf, isParked, Sparkline, Tabs } from "./ui.js";
 import { paceOf, riskOf, forecastWords, overPace, sharesOf, costPerPercent, tokensWords } from "./pace.js";
 import { MOD } from "./mod.js";
 
@@ -186,7 +186,8 @@ function names(list) {
 /** Each provider's logo and limits, with separate words for readings not received yet, sources not read here and plans with no limit. */
 export function QuotaGroups(quota, { id = "quota", rows = [], compact = false, mono = false, tightest = false, onClick = () => openUsage() } = {}) {
   const k = tokens();
-  const all = byProvider(quota, rows);
+  // A parked session (claude-code-parked) reports nothing of its own: its account's limits are its agent's.
+  const all = byProvider(quota, rows.filter((r) => !isParked(r)));
   const groups = all.filter((g) => g.windows.length);
   const silent = all.filter((g) => !g.windows.length);
   if (!all.length) return null;

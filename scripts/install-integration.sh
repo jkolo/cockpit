@@ -94,6 +94,10 @@ root=$(readlink -f "$HOME/.config/cockpit/herdr")
 install -m 755 "$built" "$root/bin/cockpit"
 "$root/bin/cockpit" hub stop >/dev/null 2>&1 || true
 "$root/bin/cockpit" hub start >/dev/null
+# update.sh put the Herdr app's layout, mod and keys in place with the release's binary: integration's does it again,
+# so what integration changed in them (the PC keymap, say) reaches the window.
+app_home=${HERDR_APP_HOME:-$HOME/.config/herdr-app}
+[ -f "$app_home/layouts/cockpit.json" ] && "$root/bin/cockpit" app install
 
 say "done"
 echo "plugin $(jq -r .version "$root/../plugin/.claude-plugin/plugin.json"), $("$root/bin/cockpit" --version) built from integration $(git rev-parse --short HEAD)"
